@@ -1,0 +1,10 @@
+[package]
+name = "spoiling"
+version.workspace = true
+edition.workspace = true
+description = "Files spoilt at random, the same way every run, for the test that a reader never panics on one"
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
