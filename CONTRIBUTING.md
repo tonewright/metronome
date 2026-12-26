@@ -2,8 +2,9 @@
 
 ## What belongs here
 
-A rule that holds for every repository using Metronome, and that a machine can check. A rule for one repository is a test
-in that repository, over the same `Repo`. Code that a product ships does not belong here: only tests link these crates.
+A rule that holds for every repository using Metronome, and that a machine can check. A rule for one repository is a
+test in that repository, over the same `Repo`. Code that a product ships does not belong here: only tests link these
+crates.
 
 ## Checks
 
@@ -25,8 +26,8 @@ metronome = { path = "<your checkout>/crates/metronome" }
 
 ## Commits
 
-One commit holds one whole change. The subject is a [Conventional Commit](https://www.conventionalcommits.org) of at most
-72 characters, `type(scope): what is now true`, without `!`. The body gives the cause, and what the rule found in the
-repositories it was tried on. The last line is `Reviewed:`, with the reviews that took place. No attribution lines.
+One commit holds one whole change. The subject is a [Conventional Commit](https://www.conventionalcommits.org) of at
+most 72 characters, `type(scope): what is now true`, without `!`. The body gives the cause, and what the rule found in
+the repositories it was tried on. The last line is `Reviewed:`, with the reviews that took place. No attribution lines.
 
 A contribution is under [GPL-3.0-or-later](LICENSE).
