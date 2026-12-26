@@ -12,14 +12,14 @@ the rest is fixed.
 
 ## Check a repository
 
-Add the crate as a dev-dependency:
+Make a crate for the test, here `tools/checks`, with this in its `Cargo.toml`:
 
 ```toml
 [dev-dependencies]
 metronome = { git = "https://github.com/tonewright/metronome", rev = "<commit>" }
 ```
 
-Then write one test:
+Then write one test in it. `root` is the repository's folder, and `checks` is this crate's folder from there:
 
 ```rust,no_run
 use metronome::{House, Order};
@@ -33,10 +33,10 @@ fn the_repository_holds_its_rules() {
 
 | Rule | Detail |
 | :--- | :--- |
-| A crate depends only on what its place allows | `Order::Layers`: its own layer and earlier ones, and nothing in the first layer. `Order::Row`: earlier crates |
-| A crate is named for its folder | with the prefix, outside the first layer |
-| Sizes stay under a ceiling | 500 lines of code a file; 5,000 a crate, without its tests; 24,000 characters and 200 lines a doc, code blocks not counted as characters |
-| Every `.rs` file names its licence | GPL-3.0-or-later |
+| A crate depends only on what its place allows | `Order::Layers`: crates of its own layer and earlier ones; a crate of the first layer depends on none. `Order::Row`: earlier crates |
+| A crate is named for its folder | outside the first layer, with `prefix` before the folder's name; `prefix: None` turns this rule off |
+| Sizes stay under a ceiling | 500 lines of code a file; 5,000 a crate without its tests, and no limit for a `-fixtures` crate; 200 lines a doc, and 24,000 characters outside code blocks |
+| Every `.rs` file names its licence | `SPDX-License-Identifier: GPL-3.0-or-later` |
 | No file or folder has a catch-all name | `util`, `utils`, `common`, `helpers`, `misc` |
 | No source cites a record it cannot reach | a `FINDINGS` or `BUGS` number, a decision's number, a doc that is not in the repository |
 | No source holds a banned word | the repository's own list, `unsaid` |
@@ -49,6 +49,8 @@ or `243 docs/LOADER.md lines`. The test fails when the file grows, and when it s
 removed.
 
 ## Test a reader on damaged files
+
+Add `spoiling` as a dev-dependency, with the same `git` and `rev` as `metronome`.
 
 ```rust
 spoiling::each(b"a file the reader accepts", 16, 1_000, |bytes| {

@@ -3,7 +3,7 @@
 [README](README.md) says what the two crates do. [CONTRIBUTING](CONTRIBUTING.md) says what belongs here, the checks and
 the commit format. The rest is how the code is written:
 
-- **A fault is one line** that says where it is and what is wrong, so nobody has to look up the rule.
+- **A fault is one line** under its rule's name, and says where it is.
 - **No dependencies.** Every repository builds this for its tests.
 - **The copies `spoiling` makes are the same on every run.** A commit that changes them says so.
 - **One implementation of each thing, few abstractions.** `House` gains a setting when a second repository needs it.

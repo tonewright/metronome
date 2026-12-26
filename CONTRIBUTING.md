@@ -14,7 +14,8 @@ cargo test --locked --workspace
 cargo doc --locked --workspace --no-deps
 ```
 
-[The workflow](.github/workflows/check.yml) runs them on Windows and Linux.
+[The workflow](.github/workflows/check.yml) runs them on Windows and Linux. The tests also check this repository against
+its own rules.
 
 Try a changed rule on every repository that uses Metronome before it lands. Add this to that repository's root manifest,
 and remove it afterwards:
@@ -22,7 +23,10 @@ and remove it afterwards:
 ```toml
 [patch."https://github.com/tonewright/metronome"]
 metronome = { path = "<your checkout>/crates/metronome" }
+spoiling = { path = "<your checkout>/crates/spoiling" }
 ```
+
+Once the change lands, each repository takes it by raising its `rev`.
 
 ## Commits
 
