@@ -32,6 +32,7 @@ Once the change lands, each repository takes it by raising its `rev`.
 
 One commit holds one whole change. The subject is a [Conventional Commit](https://www.conventionalcommits.org) of at
 most 72 characters, `type(scope): what is now true`, without `!`. The body gives the cause, and what the rule found in
-the repositories it was tried on. The last line is `Reviewed:`, with the reviews that took place. No attribution lines.
+the repositories it was tried on. The last line is `Reviewed:`, with the reviews that took place; the maintainer who
+merges it adds this. No attribution lines.
 
 A contribution is under [GPL-3.0-or-later](LICENSE).
