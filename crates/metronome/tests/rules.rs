@@ -32,6 +32,18 @@ fn a_crate_of_a_layer_uses_its_own_and_those_before_it_and_one_of_the_first_no_o
 }
 
 #[test]
+fn a_layer_apart_uses_its_own_crates_and_the_layers_before_and_no_other_apart() {
+    let house = House { order: Order::Apart { layers: &["base", "text"], apart: &["left", "right"] }, ..LAYERS };
+    let read = |text: &str, right: &str| {
+        let manifests = [package("deep", ""), package("words", text), package("west", ""), package("east", right), package("dawn", "")];
+        let places = ["crates/base/deep/Cargo.toml", "crates/text/words/Cargo.toml", "crates/left/west/Cargo.toml", "crates/right/east/Cargo.toml", "crates/right/dawn/Cargo.toml"];
+        faults(&house, std::array::from_fn::<_, 5, _>(|n| (places[n], manifests[n].as_str())))
+    };
+    assert_eq!(read("[dependencies]\ndeep = \"1\"\n", "[dependencies]\ndeep = \"1\"\nwords = \"1\"\ndawn = \"1\"\n"), [""; 0]);
+    assert_eq!(read("[dependencies]\nwest = \"1\"\n", "[dependencies]\nwest = \"1\"\n"), ["east uses west", "words uses west"]);
+}
+
+#[test]
 fn a_crate_of_a_row_uses_only_those_before_it() {
     let read = |one: &str, two: &str| faults(&ROW, [("crates/one/Cargo.toml", &package("one", one)), ("crates/two/Cargo.toml", &package("two", two)), ("crates/two/fuzz/Cargo.toml", "")]);
     assert_eq!(read("", "[dependencies]\none = \"1\"\n"), [""; 0]);
