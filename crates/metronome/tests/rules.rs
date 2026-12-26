@@ -119,8 +119,8 @@ fn a_file_holds_no_key_and_no_machines_path() {
 }
 
 #[test]
-fn a_doc_opens_with_its_status_and_has_a_row_in_the_index() {
-    let read = |doc: &str, index: &str| faults(&LAYERS, [("docs/A.md", doc), ("DECISIONS.md", &format!("{DOC}{index}")), ("AGENTS.md", "")]);
+fn a_doc_of_the_docs_folder_opens_with_its_status_and_has_a_row_in_the_index_and_another_needs_neither() {
+    let read = |doc: &str, index: &str| faults(&LAYERS, [("docs/A.md", doc), ("DECISIONS.md", index), ("README.md", "# Title\n")]);
     assert_eq!(read(DOC, "[A](docs/A.md)"), [""; 0]);
     assert_eq!(read(DOC, ""), ["docs/A.md"]);
     for doc in ["# Title\n", "# Title\n\n**Status:** done.\n", &format!("# Title\n\n**Status:** built, {}\n", "a".repeat(300))] {

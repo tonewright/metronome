@@ -1,9 +1,11 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The rules our repositories share, held by one test in each: `HOUSE.hold()` reads the repository and panics with
-//! every fault it finds. A repository says what is its own in a [`House`], and tests a rule only it has over the same
-//! [`Repo`].
+//! Checks a repository against shared rules, in one test: [`House::hold`] reads the repository and panics with every
+//! fault it finds. The README lists the rules. [`House`] holds what differs between repositories, and [`Repo`] lets a
+//! repository test rules of its own over the same files.
+
+#![warn(missing_docs)]
 
 mod docs;
 mod order;
@@ -16,51 +18,55 @@ use std::path::Path;
 pub use order::Order;
 pub use repo::Repo;
 
-/// A repository, and what the shared rules ask of it alone.
+/// A repository, and the settings of the rules for it.
 #[derive(Debug, Clone, Copy)]
 pub struct House<'a> {
     /// Its root folder.
     pub root: &'a str,
-    /// The folder of the crate that holds the rules, from the root: `over.txt` there lists what is over a ceiling, and
-    /// no word is looked for in it, as it names them.
+    /// The folder of the crate that holds the test, from the root. Its `over.txt` lists what is over a ceiling. The rules
+    /// that search for words skip this folder, because it names them.
     pub checks: &'a str,
-    /// The order its crates come in.
+    /// Which crates may depend on which.
     pub order: Order<'a>,
-    /// What a crate past the first layer is named by, before its folder's name; none where a name is free.
+    /// What the name of a crate outside the first layer begins with, before its folder's name; `None` allows any name.
     pub prefix: Option<&'a str>,
-    /// Words no source of it holds, as they are spelled here: another project's names, a game's.
+    /// Words that no source may contain, matched with their case: the names of other projects, for example.
     pub unsaid: &'a [&'a str],
 }
+
+#[cfg(doctest)]
+#[doc = include_str!("../../../README.md")]
+struct Readme;
 
 type Rule = fn(&House, &Repo) -> Vec<String>;
 
 const RULES: [(&str, Rule); 11] = [
-    ("a crate uses only what its order lets it", order::uses),
+    ("a crate depends only on what its place allows", order::uses),
     ("a crate is named for its folder", order::names),
-    ("a file, a crate and a doc stay under their ceilings", sizes::over),
-    ("a source names its licence", sources::licences),
-    ("nothing is named for having no subject", sources::grab_bags),
-    ("no source points at another repository's records", sources::records),
-    ("no source holds a word this repository leaves unsaid", sources::unsaid),
-    ("no file holds a key or a machine's path", sources::machines),
-    ("a doc opens with its status", docs::statuses),
-    ("a doc has a row in DECISIONS.md", docs::indexed),
-    ("a doc's link lands in the repository", docs::links),
+    ("sizes stay under a ceiling", sizes::over),
+    ("every source names its licence", sources::licences),
+    ("no file or folder has a catch-all name", sources::grab_bags),
+    ("no source cites a record it cannot reach", sources::records),
+    ("no source holds a banned word", sources::unsaid),
+    ("no file holds a key or a path from someone's machine", sources::machines),
+    ("a doc in docs/ opens with its status", docs::statuses),
+    ("a doc in docs/ has a row in DECISIONS.md", docs::indexed),
+    ("a link in a doc leads to a file in the repository", docs::links),
 ];
 
 impl House<'_> {
-    /// Reads the repository and panics with every fault in it, each under its rule.
+    /// Reads the repository and panics if it breaks a rule, listing every fault under its rule.
     pub fn hold(&self) {
         let told = self.faults(&self.read());
         assert!(told.is_empty(), "\n{}\n", told.join("\n"));
     }
 
-    /// The repository as its files stand now.
+    /// Reads the repository's files.
     pub fn read(&self) -> Repo {
         Repo::read(Path::new(self.root))
     }
 
-    /// What breaks a rule in `repo`: each broken rule's name, then its faults.
+    /// The name of each rule `repo` breaks, followed by its faults, each indented by two spaces.
     pub fn faults(&self, repo: &Repo) -> Vec<String> {
         let broken = RULES.iter().map(|(rule, faults)| (rule, faults(self, repo))).filter(|(_, faults)| !faults.is_empty());
         broken.flat_map(|(rule, faults)| std::iter::once(format!("{rule}:")).chain(faults.into_iter().map(|fault| format!("  {fault}")))).collect()

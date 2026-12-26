@@ -10,7 +10,6 @@ const FILE: usize = 500;
 const DOC: usize = 24_000;
 const DOC_LINES: usize = 200;
 
-/// The lines of `rust` that hold code: neither blank nor a comment alone.
 fn code_lines(rust: &str) -> usize {
     rust.lines().map(str::trim).filter(|line| !line.is_empty() && !line.starts_with("//")).count()
 }

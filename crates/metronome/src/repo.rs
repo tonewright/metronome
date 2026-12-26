@@ -4,7 +4,8 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-/// A repository's files by path from its root, `/` between folders, each with its text where a rule reads its kind.
+/// A repository's files, by path from the root with `/` between folders. A file has its text if a rule reads its kind, and
+/// an empty text otherwise.
 #[derive(Debug, Clone, Default)]
 pub struct Repo(BTreeMap<String, String>);
 
@@ -12,7 +13,7 @@ const READ: [&str; 9] = [".rs", ".toml", ".json", ".md", ".yml", ".cs", ".csproj
 const SKIPPED: [&str; 4] = ["target", "local", ".git", "node_modules"];
 
 impl Repo {
-    /// The files under `root`, a build's, git's and `local` left out.
+    /// Reads the files under `root`, except in folders named `target`, `local`, `.git` and `node_modules`.
     pub fn read(root: &Path) -> Repo {
         let mut out = Repo::default();
         out.walk(root, "");
@@ -35,17 +36,17 @@ impl Repo {
         }
     }
 
-    /// The files whose names end in one of `ends`, each its path and its text, in the order of their paths.
+    /// The path and text of each file whose path ends in one of `ends`, sorted by path.
     pub fn files<'a>(&'a self, ends: &'a [&'a str]) -> impl Iterator<Item = (&'a str, &'a str)> + 'a {
         self.0.iter().filter(move |(at, _)| ends.iter().any(|end| at.ends_with(end))).map(|(at, text)| (at.as_str(), text.as_str()))
     }
 
-    /// The text of the file at `at`; empty where there is none.
+    /// The text of the file at `at`, or an empty string if there is none.
     pub fn text(&self, at: &str) -> &str {
         self.0.get(at).map_or("", String::as_str)
     }
 
-    /// Whether a file or a folder lies at `at`.
+    /// Whether there is a file or a folder at `at`.
     pub fn holds(&self, at: &str) -> bool {
         at.is_empty() || self.0.contains_key(at) || self.0.keys().any(|file| file.strip_prefix(at).is_some_and(|rest| rest.starts_with('/')))
     }

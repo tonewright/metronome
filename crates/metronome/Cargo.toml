@@ -2,9 +2,14 @@
 name = "metronome"
 version.workspace = true
 edition.workspace = true
-description = "The rules our repositories share, held by a test: the order of the crates, the sizes, the headers and the docs"
+description = "Checks a repository against shared rules in one test: crate order, names, sizes, licence headers and docs"
 license.workspace = true
+repository.workspace = true
 publish.workspace = true
+
+[dev-dependencies]
+# The README's examples use both.
+spoiling = { path = "../spoiling" }
 
 [lints]
 workspace = true

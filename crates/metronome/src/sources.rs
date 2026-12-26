@@ -41,7 +41,7 @@ pub(crate) fn machines(house: &House, repo: &Repo) -> Vec<String> {
     lines(house, repo, &[".rs", ".toml", ".cs", ".csproj", ".md", ".yml"], |line| key(line) || folder_of_a_drive(line) || HOMES.iter().any(|home| line.contains(home)))
 }
 
-/// Whether `line` names a drive's folder; a file straight under a drive is a made-up one, of a test of paths.
+// A file directly under a drive is allowed: tests of paths make such names up.
 fn folder_of_a_drive(line: &str) -> bool {
     line.match_indices(":\\").any(|(at, _)| {
         let name = line[at + 1..].trim_start_matches('\\');

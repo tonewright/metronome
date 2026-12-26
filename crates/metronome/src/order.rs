@@ -3,12 +3,13 @@
 
 use crate::{House, Repo};
 
-/// The order a repository's crates come in.
+/// Which of a repository's crates may depend on which.
 #[derive(Debug, Clone, Copy)]
 pub enum Order<'a> {
-    /// `crates/<layer>/<crate>`: a crate uses its own layer and those before it, and one of the first layer no other.
+    /// Crates lie in `crates/<layer>/<crate>`. A crate may depend on its own layer and earlier ones; a crate of the first
+    /// layer, on none.
     Layers(&'a [&'a str]),
-    /// `crates/<crate>`: a crate uses only those before it.
+    /// Crates lie in `crates/<crate>`. A crate may depend on the ones before it.
     Row(&'a [&'a str]),
 }
 
@@ -34,7 +35,6 @@ impl Order<'_> {
     }
 }
 
-/// The crates under `crates/`, and what lies there out of order.
 pub(crate) fn crates<'a>(house: &House, repo: &'a Repo) -> (Vec<Crate<'a>>, Vec<String>) {
     let (mut out, mut astray) = (Vec::new(), Vec::new());
     let deep = if matches!(house.order, Order::Layers(_)) { 3 } else { 2 };

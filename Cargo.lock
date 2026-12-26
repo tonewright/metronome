@@ -5,6 +5,9 @@ version = 4
 [[package]]
 name = "metronome"
 version = "0.1.0"
+dependencies = [
+ "spoiling",
+]
 
 [[package]]
 name = "spoiling"

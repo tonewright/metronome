@@ -1,8 +1,9 @@
 # Contributing to Metronome
 
-**Status:** built, 2026-12-25. The checks a change passes and how its commit is written.
+## What belongs here
 
-Read [the rules](CLAUDE.md) first: most of what one repository needs belongs in that repository.
+A rule that holds for every repository using Metronome, and that a machine can check. A rule for one repository is a test
+in that repository, over the same `Repo`. Code that a product ships does not belong here: only tests link these crates.
 
 ## Checks
 
@@ -12,16 +13,20 @@ cargo test --locked --workspace
 cargo doc --locked --workspace --no-deps
 ```
 
-[The workflow](.github/workflows/check.yml) runs them on Windows and Linux. Try a changed rule on every repository that
-uses it, through a `[patch."https://github.com/tonewright/metronome"]` in that one's root manifest, taken out after.
-Each then takes the new commit when it is next worked on.
+[The workflow](.github/workflows/check.yml) runs them on Windows and Linux.
+
+Try a changed rule on every repository that uses Metronome before it lands. Add this to that repository's root manifest,
+and remove it afterwards:
+
+```toml
+[patch."https://github.com/tonewright/metronome"]
+metronome = { path = "<your checkout>/crates/metronome" }
+```
 
 ## Commits
 
-One commit holds one whole change. Its subject is a Conventional Commit of at most 72 characters, `type(scope): what is
-now true`, never with `!`. The body says the cause and what the rule found. The last line is `Reviewed:` with the reviews
-that took place. No attribution lines.
-
-## Licence
+One commit holds one whole change. The subject is a [Conventional Commit](https://www.conventionalcommits.org) of at most
+72 characters, `type(scope): what is now true`, without `!`. The body gives the cause, and what the rule found in the
+repositories it was tried on. The last line is `Reviewed:`, with the reviews that took place. No attribution lines.
 
 A contribution is under [GPL-3.0-or-later](LICENSE).

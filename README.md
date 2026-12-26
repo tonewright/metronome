@@ -1,17 +1,27 @@
 # Metronome
 
-**Status:** built, 2026-12-25. The rules our repositories share, as a test, and files spoilt at random.
+Two Rust crates for tests, with no dependencies.
 
-Two crates for tests, with no dependencies:
-
-| Crate | What |
+| Crate | What it does |
 | :--- | :--- |
-| [`metronome`](crates/metronome) | Reads a repository and names every fault: crates out of order, files too large, a missing licence line, a doc with no status, a dead link |
-| [`spoiling`](crates/spoiling) | Runs a reader over spoilt copies of a file, the same ones every run |
+| [`metronome`](crates/metronome) | Checks a repository against the rules below and lists every fault |
+| [`spoiling`](crates/spoiling) | Runs a reader over damaged copies of a file, the same copies on every run |
 
-A repository has one test that holds it:
+The rules are those of our own repositories. Each repository sets its crate order, its name prefix and its banned words;
+the rest is fixed.
 
-```rust
+## Check a repository
+
+Add the crate as a dev-dependency:
+
+```toml
+[dev-dependencies]
+metronome = { git = "https://github.com/tonewright/metronome", rev = "<commit>" }
+```
+
+Then write one test:
+
+```rust,no_run
 use metronome::{House, Order};
 
 #[test]
@@ -21,23 +31,36 @@ fn the_repository_holds_its_rules() {
 }
 ```
 
-What is over a ceiling today stands in `over.txt` beside that test, a count and a path a row, and that list only shrinks:
-`652 crates/run/ini/src/draw.rs`, or `243 docs/LOADER.md lines` for a doc's lines.
-
-## The rules
-
-| Rule | In numbers |
+| Rule | Detail |
 | :--- | :--- |
-| A crate uses only what its order lets it | layers, or a row |
-| A crate is named for its folder | past the first layer, after the repository's prefix |
-| A file, a crate, a doc | 500 lines of code, 5,000 without its tests, 24,000 characters outside code and 200 lines |
-| Every source names its licence | GPL-3.0-or-later |
-| Nothing is named for having no subject | `util`, `utils`, `common`, `helpers`, `misc` |
-| No source points at another repository's records | nor at a doc that is not here, nor at a decision by its number |
-| No source holds a word the repository leaves unsaid | each repository's own list |
-| No file holds a key or a machine's path | 64 hexadecimal digits; a drive's folder or a home |
-| A doc opens with its status, has a row in DECISIONS, and its links land | under 300 characters |
+| A crate depends only on what its place allows | `Order::Layers`: its own layer and earlier ones, and nothing in the first layer. `Order::Row`: earlier crates |
+| A crate is named for its folder | with the prefix, outside the first layer |
+| Sizes stay under a ceiling | 500 lines of code a file; 5,000 a crate, without its tests; 24,000 characters and 200 lines a doc, code blocks not counted as characters |
+| Every `.rs` file names its licence | GPL-3.0-or-later |
+| No file or folder has a catch-all name | `util`, `utils`, `common`, `helpers`, `misc` |
+| No source cites a record it cannot reach | a `FINDINGS` or `BUGS` number, a decision's number, a doc that is not in the repository |
+| No source holds a banned word | the repository's own list, `unsaid` |
+| No file holds a key or a path from someone's machine | 64 hexadecimal digits; a folder on a drive or in a home |
+| A doc in `docs/` opens with its status and has a row in `DECISIONS.md` | `**Status:**`, one of built, partly built, design, superseded or record, then a date and what it covers, under 300 characters |
+| A link in a doc leads to a file in the repository | web links are not followed |
 
-## Find your way
+A file that is already over a ceiling is listed in `over.txt`, in the `checks` folder, with its size: `652 src/draw.rs`,
+or `243 docs/LOADER.md lines`. The test fails when the file grows, and when it shrinks until its row is lowered or
+removed.
 
-[CLAUDE.md](CLAUDE.md) says what belongs here, [CONTRIBUTING.md](CONTRIBUTING.md) how a change is checked and committed.
+## Test a reader on damaged files
+
+```rust
+spoiling::each(b"a file the reader accepts", 16, 1_000, |bytes| {
+    // Call the reader here. It may return an error; it must not panic or hang.
+    let _ = std::str::from_utf8(bytes);
+});
+```
+
+This makes 1,000 randomly damaged copies, then one copy for each 4-byte word of the first 16 bytes with that word set to
+its largest value.
+
+## Contribute
+
+[CONTRIBUTING](CONTRIBUTING.md) says what belongs here and how a change is checked. Licensed under
+[GPL-3.0-or-later](LICENSE).

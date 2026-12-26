@@ -4,7 +4,7 @@
 use spoiling::{each, Noise};
 
 #[test]
-fn every_run_spoils_a_file_the_same_way_and_leaves_none_as_long_and_whole_more_than_seldom() {
+fn every_run_damages_a_file_the_same_way_cuts_some_copies_short_spares_some_heads_and_seldom_leaves_one_whole() {
     let file: Vec<u8> = (0..64).map(|n| n * 3 + 2).collect();
     let spoilt = || {
         let mut out: Vec<Vec<u8>> = Vec::new();
