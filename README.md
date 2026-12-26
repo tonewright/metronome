@@ -41,7 +41,7 @@ fn the_repository_holds_its_rules() {
 
 | Rule | Detail |
 | :--- | :--- |
-| A crate depends only on what its place allows | `Order::Layers`: crates lie in `crates/<layer>/<crate>` and use their own layer and earlier ones; a crate of the first layer uses none. `Order::Row`: crates lie in `crates/<crate>` and use earlier ones |
+| A crate depends only on what its place allows | `Order::Layers`: crates lie in `crates/<layer>/<crate>` and use their own layer and earlier ones; a crate of the first layer uses none. `Order::Apart`: the same, but the layers in `apart` never use each other. `Order::Row`: crates lie in `crates/<crate>` and use earlier ones |
 | A crate is named for its folder | outside the first layer, with `prefix` before the folder's name; `prefix: None` turns this rule off |
 | Sizes stay under a ceiling | 500 lines of code a file; 5,000 a crate without its tests, and no limit for a `-fixtures` crate; 200 lines a doc, and 24,000 characters outside code blocks |
 | Every `.rs` file names its licence | `SPDX-License-Identifier: GPL-3.0-or-later` |

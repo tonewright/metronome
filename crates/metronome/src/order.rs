@@ -9,6 +9,14 @@ pub enum Order<'a> {
     /// Crates lie in `crates/<layer>/<crate>`. A crate may depend on its own layer and earlier ones; a crate of the first
     /// layer, on none.
     Layers(&'a [&'a str]),
+    /// As `Layers`, but the layers `apart`, which come after all of `layers`, never use each other: the engines of a
+    /// repository that reads several, for example.
+    Apart {
+        /// The layers every later one may use, in order.
+        layers: &'a [&'a str],
+        /// The layers that use those and their own crates only.
+        apart: &'a [&'a str],
+    },
     /// Crates lie in `crates/<crate>`. A crate may depend on the ones before it.
     Row(&'a [&'a str]),
 }
@@ -21,15 +29,19 @@ pub(crate) struct Crate<'a> {
 }
 
 impl Order<'_> {
-    fn placed(&self) -> &[&str] {
-        match self {
-            Order::Layers(named) | Order::Row(named) => named,
-        }
+    fn place(&self, named: &str) -> Option<usize> {
+        let (first, then): (&[&str], &[&str]) = match self {
+            Order::Layers(layers) => (layers, &[]),
+            Order::Apart { layers, apart } => (layers, apart),
+            Order::Row(row) => (row, &[]),
+        };
+        first.iter().chain(then).position(|one| *one == named)
     }
 
     fn may(&self, one: usize, used: usize) -> bool {
         match self {
             Order::Layers(_) => used < one || used == one && one != 0,
+            Order::Apart { layers, .. } => used < one && used < layers.len() || used == one && one != 0,
             Order::Row(_) => used < one,
         }
     }
@@ -37,11 +49,11 @@ impl Order<'_> {
 
 pub(crate) fn crates<'a>(house: &House, repo: &'a Repo) -> (Vec<Crate<'a>>, Vec<String>) {
     let (mut out, mut astray) = (Vec::new(), Vec::new());
-    let deep = if matches!(house.order, Order::Layers(_)) { 3 } else { 2 };
+    let deep = if matches!(house.order, Order::Row(_)) { 2 } else { 3 };
     for (at, manifest) in repo.files(&["/Cargo.toml"]).filter(|(at, _)| at.starts_with("crates/")) {
         let folder = at.trim_end_matches("/Cargo.toml");
         let parts: Vec<&str> = folder.split('/').collect();
-        match house.order.placed().iter().position(|named| *named == parts[1]) {
+        match house.order.place(parts[1]) {
             Some(place) if parts.len() == deep => {
                 let (name, uses) = named(manifest);
                 out.push(Crate { place, name, folder, uses });
