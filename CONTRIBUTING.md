@@ -2,9 +2,9 @@
 
 ## What belongs here
 
-A rule that holds for every repository using Metronome, and that a machine can check. A rule for one repository is a
-test in that repository, over the same `Repo`. Code that a product ships does not belong here: only tests link these
-crates.
+A rule about the structure of a repository that is of use to strangers, and that neither Clippy nor `cargo-deny` has. A
+rule for one repository is written in that repository, with [`rule`](README.md#write-your-own). What only tonewright's
+repositories need is in `tonewright.rs`. There is no config file and no command: the test is both.
 
 ## Checks
 
@@ -17,16 +17,15 @@ cargo doc --locked --workspace --no-deps
 [The workflow](.github/workflows/check.yml) runs them on Windows and Linux. The tests also check this repository against
 its own rules.
 
-Try a changed rule on every repository that uses Metronome before it lands. Add this to that repository's root manifest,
-and remove it afterwards:
+Try a changed rule on every repository that uses Metronome before it lands. Add this to the manifest of its checks, and
+remove it afterwards:
 
 ```toml
 [patch."https://github.com/tonewright/metronome"]
 metronome = { path = "<your checkout>/crates/metronome" }
-spoiling = { path = "<your checkout>/crates/spoiling" }
 ```
 
-Once the change lands, each repository takes it by raising its `rev`.
+Once the change lands, each repository takes it by raising its `tag`.
 
 ## Commits
 
