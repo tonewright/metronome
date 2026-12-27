@@ -2,14 +2,11 @@
 name = "metronome"
 version.workspace = true
 edition.workspace = true
-description = "Checks a repository against shared rules in one test: crate order, names, sizes, licence headers and docs"
+description = "A linter for the structure of a Rust repository, run as one test: crate order, sizes, licences, docs and your own rules"
 license.workspace = true
 repository.workspace = true
 publish.workspace = true
-
-[dev-dependencies]
-# The README's examples use both.
-spoiling = { path = "../spoiling" }
+rust-version.workspace = true
 
 [lints]
 workspace = true

@@ -1,84 +1,177 @@
-# Metronome
+<h1 align="center">Metronome</h1>
 
-[![Check Metronome](https://github.com/tonewright/metronome/actions/workflows/check.yml/badge.svg?branch=main&event=push)](https://github.com/tonewright/metronome/actions/workflows/check.yml)
-[![Licence: GPL-3.0-or-later](https://img.shields.io/badge/licence-GPL--3.0--or--later-blue)](LICENSE)
+<p align="center">A linter for the structure of your Rust repository.</p>
 
-**Hold a Rust repository to its own rules with one test.**
+<p align="center">
+  <a href="https://github.com/tonewright/metronome/actions/workflows/check.yml"><img src="https://github.com/tonewright/metronome/actions/workflows/check.yml/badge.svg?branch=main&amp;event=push" alt="Check Metronome"></a>
+  <img src="https://img.shields.io/badge/Rust-1.88%2B-d9c08a?labelColor=161920" alt="Rust 1.88 or later">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0--or--later-d9c08a?labelColor=161920" alt="Licence: GPL-3.0-or-later"></a>
+</p>
 
-Metronome checks the order of your crates, the size of your files, your licence headers and the links in your docs, and
-the test lists every fault. It has two crates, both for tests and without dependencies:
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#rules">Rules</a> ·
+  <a href="#write-your-own">Write your own</a> ·
+  <a href="#known-faults">Known faults</a> ·
+  <a href="#other-tools">Other tools</a>
+</p>
 
-| Crate | What it does |
-| :--- | :--- |
-| [`metronome`](crates/metronome) | Checks a repository against the rules below and lists every fault |
-| [`spoiling`](crates/spoiling) | Runs a reader over damaged copies of a file, the same copies on every run |
+Clippy checks your code. Metronome checks what is around it: which crate may use which, how long a file may grow, whether
+every source names its licence, and whether the links in your docs lead anywhere.
 
-The rules are those of [tonewright](https://github.com/tonewright)'s own repositories. Yours sets its crate order, its
-name prefix and its banned words. The rest is fixed, so read [the rules](#the-rules) before you take it.
-
-## Check a repository
-
-Make a crate for the test, here `tools/checks`, with this in its `Cargo.toml`:
-
-```toml
-[dev-dependencies]
-metronome = { git = "https://github.com/tonewright/metronome", rev = "<commit>" }
+```text
+crates/base/colour/Cargo.toml: [crate-order] colour uses window
+  [crate-order] a crate uses its own folder and earlier ones: move the shared code down, or the crate up
+README.md:41: [doc-link] links docs/SETUP.md, which is not there
+  [doc-link] link a file that Git tracks, by its path from the doc or from the root with a leading `/`
 ```
 
-Then write one test in it. `root` is the repository's folder, and `checks` is this crate's folder from there:
+- **You pick the rules.** Take the ones you want, with your own limits, and [write others](#write-your-own) in a few lines
+  of Rust.
+- **Usable on an old repository.** [List what is already wrong](#known-faults), and the list can only shrink.
+- **Exact about crates.** Cargo itself says which crate of the workspace uses which, however the manifest writes it.
+- **Out of your way.** It has no dependencies, and is one test in a workspace of its own, so it adds nothing to your crates
+  or their lock file.
 
-```rust,no_run
-use metronome::{House, Order};
+## Install
 
-#[test]
-fn the_repository_holds_its_rules() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
-    House { root, checks: "tools/checks", order: Order::Layers(&["base", "text"]), prefix: None, unsaid: &[] }.hold();
-}
-```
+Metronome is a tool, not a part of your program, so give it a small workspace of its own.
 
-### The rules
+1. Make the folder `tools/checks` with this `Cargo.toml`:
 
-| Rule | Detail |
-| :--- | :--- |
-| A crate depends only on what its place allows | `Order::Layers`: crates lie in `crates/<layer>/<crate>` and use their own layer and earlier ones; a crate of the first layer uses none. `Order::Apart`: the same, but the layers in `apart` never use each other. `Order::Row`: crates lie in `crates/<crate>` and use earlier ones |
-| A crate is named for its folder | outside the first layer, with `prefix` before the folder's name; `prefix: None` turns this rule off |
-| Sizes stay under a ceiling | 500 lines of code a file; 5,000 a crate without its tests, and no limit for a `-fixtures` crate; 200 lines a doc, and 24,000 characters outside code blocks |
-| Every `.rs` file names its licence | `SPDX-License-Identifier: GPL-3.0-or-later` |
-| No file or folder has a catch-all name | `util`, `utils`, `common`, `helpers`, `misc` |
-| No source cites a record it cannot reach | a `FINDINGS` or `BUGS` number, a decision's number, a doc that is not in the repository |
-| No source holds a banned word | the repository's own list, `unsaid` |
-| No file holds a key or a path from someone's machine | 64 hexadecimal digits; a folder on a drive or in a home |
-| A doc in `docs/` opens with its status and has a row in `DECISIONS.md` | `**Status:**`, one of built, partly built, design, superseded or record, then a date and what it covers, under 300 characters |
-| A link in a doc leads to a file in the repository | web links are not followed |
+   ```toml
+   [package]
+   name = "checks"
+   edition = "2021"
+   publish = false
 
-A file that is already over a ceiling is listed in `over.txt`, in the `checks` folder, with its size: `652 src/draw.rs`,
-or `243 docs/LOADER.md lines`. The test fails when the file grows, and when it shrinks until its row is lowered or
-removed.
+   # Keeps it out of your own workspace.
+   [workspace]
 
-## Test a reader on damaged files
+   [dependencies]
+   metronome = { git = "https://github.com/tonewright/metronome", tag = "v0.2.0" }
+   ```
 
-Add `spoiling` as a dev-dependency, with the same `git` and `rev` as `metronome`.
+2. If the `members` of your root `Cargo.toml` take in that folder, as `"tools/*"` does, add
+   `exclude = ["tools/checks"]` beside them.
+
+3. Write your rules in `tools/checks/tests/rules.rs`:
+
+   ```rust,no_run,test_harness
+   use metronome::{crates, docs, sources, Check};
+
+   const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+
+   #[test]
+   fn the_repository_holds_its_rules() {
+       Check::new(ROOT, "tools/checks")
+           .rule(crates::order(&["crates/base", "crates/text", "crates/app"]))
+           .rule(sources::licence("MIT"))
+           .rule(sources::size(500))
+           .rule(docs::links())
+           .hold();
+   }
+   ```
+
+4. Run it, here and in CI:
+
+   ```sh
+   cargo test --manifest-path tools/checks/Cargo.toml
+   ```
+
+To have a plain `cargo test` run it too, make the folder a member of your workspace instead: leave out `[workspace]` and
+step 2, and give `tools` a place in the order.
+
+It needs Rust 1.88 or later and `git`, and checks the files that Git does not ignore. `ROOT` is the folder of the
+repository. The rules about crates need your workspace's `Cargo.toml` to be there. Before 1.0 a rule may change in any
+minor version, and the [changelog](CHANGELOG.md) says how to move. Metronome is not on crates.io.
+
+## Rules
+
+| Crates | Id | What it holds |
+| :--- | :--- | :--- |
+| `crates::order(folders)` | `crate-order` | every crate lies in one of the folders, and uses only its own folder and earlier ones |
+| `crates::apart(folders)` | `crates-apart` | no crate in one of the folders uses one in another of them |
+| `crates::alone(folder)` | `crates-alone` | no crate in the folder uses another in it |
+| `crates::named(prefix, folders)` | `crate-name` | a crate is called the prefix and its folder's name |
+| `crates::size(lines)` | `crate-size` | a crate's `src` has at most this many lines of code, without files of tests such as `tests.rs`. A `-fixtures` crate has no limit |
+
+| Sources | Id | What it holds |
+| :--- | :--- | :--- |
+| `sources::size(lines)` | `file-size` | a `.rs` file has at most this many lines of code, tests included |
+| `sources::licence(id)` | `licence` | every `.rs` file has an `SPDX-License-Identifier` line with this licence |
+| `sources::catch_all_names()` | `catch-all-name` | no `.rs` file, and no folder with Rust code in it, is called `util`, `utils`, `common`, `helpers` or `misc` |
+| `sources::banned(id, words)` | yours | no `.rs`, `.toml`, `.json` or `.cs` file contains one of the words |
+| `sources::keys()` | `key` | no text file but a `.lock` holds 64 hexadecimal digits in a row, the form of a 256-bit key |
+| `sources::machine_paths()` | `machine-path` | nor a path from someone's machine: a folder on a drive or in a home |
+
+| Docs | Id | What it holds |
+| :--- | :--- | :--- |
+| `docs::size(characters)` | `doc-size` | a doc has at most this many characters outside its code blocks |
+| `docs::lines(lines)` | `doc-lines` | a doc has at most this many lines |
+| `docs::links()` | `doc-link` | a link leads to a file or folder of the repository. Web links are not followed |
+
+A line of code is one that is neither blank nor a `//` comment. A folder that a crate rule names must hold a crate, so a
+misspelt one is found, and `"."` is a crate at the root. `tonewright::rules` is the set that [tonewright](https://github.com/tonewright)'s own repositories
+share, with their limits and the forms of their docs.
+
+## Write your own
+
+A rule is an id, a line on how to mend a fault, and a function that finds the faults:
 
 ```rust
-spoiling::each(b"a file the reader accepts", 16, 1_000, |bytes| {
-    // Call the reader here. It may return an error; it must not panic or hang.
-    let _ = std::str::from_utf8(bytes);
+use metronome::{rule, Repo};
+
+let no_todo = rule("no-todo", "do it, or open an issue", |repo| {
+    let lines = repo.lines(&[".rs"]).filter(|line| line.text.contains("TODO"));
+    lines.map(|line| line.fault("is left to do")).collect()
 });
+
+// Try it on files in memory.
+let repo = Repo::from([("src/lib.rs", "fn a() {}\n// TODO: b\n")]);
+assert_eq!(no_todo.faults(&repo)[0].to_string(), "src/lib.rs:2: is left to do");
 ```
 
-This makes 1,000 randomly damaged copies, then one copy for each 4-byte word of the first 16 bytes with that word set to
-its largest value.
+Add it with `.rule(no_todo)`, like any other.
 
-## Stability
+| What a rule can read | From |
+| :--- | :--- |
+| Lines, with their numbers | `repo.lines(&[".rs"])`. The folder of the checks is left out, as your rules spell the words they look for |
+| Whole files | `repo.files(&[".md"])`, or `repo.text(path)` for one |
+| Whether a file or folder is there | `repo.holds(path)` |
+| Crates, and which of the workspace's others they use | `repo.packages()` |
 
-Metronome follows what its author's repositories need, and a rule may change in any commit. Pin the commit you use. It
-is installed from Git; there is no release on crates.io.
+To share a rule between repositories, put a function that returns a `Rule` in a crate of yours. Run
+`cargo doc --open -p metronome` in `tools/checks` for the full API.
 
-## Contributing
+## Known faults
 
-Bug reports and fixes are welcome. [CONTRIBUTING](CONTRIBUTING.md) says what belongs here and how a change is checked.
+To start in a repository that breaks the rules, list what is wrong today in `tools/checks/over.txt`, by the rule's id, a
+count and the path:
 
-## Licence
+```text
+# What was there before the rules. This list only shrinks.
+file-size 652 src/draw.rs
+licence 1 src/old.rs
+no-todo 3 src/lib.rs
+```
 
-[GPL-3.0-or-later](LICENSE)
+The count is how many faults the file has, or its size for a rule about sizes. The test fails if the count grows. It also
+fails if the count falls, until you lower or remove the row, so what is mended stays mended.
+
+## Other tools
+
+| To check | Use |
+| :--- | :--- |
+| the code itself | [Clippy](https://doc.rust-lang.org/clippy/), or [Dylint](https://github.com/trailofbits/dylint) for lints of your own |
+| the licences, advisories and versions of your dependencies | [cargo-deny](https://github.com/EmbarkStudios/cargo-deny) |
+| that web links still work | [lychee](https://github.com/lycheeverse/lychee) |
+
+Metronome reads text, not syntax: a rule that must know a type or a call belongs in Dylint. It has no config file and no
+automatic fixes.
+
+## Project
+
+[Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md)
+
+Licensed under [GPL-3.0-or-later](LICENSE). It runs only in your checks, so your own code keeps its licence.

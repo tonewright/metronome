@@ -1,10 +1,12 @@
 // SPDX-FileCopyrightText: 2026 stringwright
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use metronome::{House, Order};
+use metronome::{crates, tonewright, Check};
 
 #[test]
 fn metronome_holds_its_own_rules() {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
-    House { root, checks: "crates/metronome", order: Order::Row(&["metronome", "spoiling"]), prefix: None, unsaid: &[] }.hold();
+    Check::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."), "crates/metronome")
+        .rules(tonewright::rules("GPL-3.0-or-later"))
+        .rule(crates::named("", &["crates"]))
+        .hold();
 }
