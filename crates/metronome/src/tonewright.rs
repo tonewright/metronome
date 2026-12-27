@@ -33,7 +33,7 @@ pub fn records() -> Rule<'static> {
     rule("record", "say what the record says, as a reader of the source cannot reach it", |repo| {
         let numbered = |line: &str| RECORDS.iter().any(|word| line.split(word).skip(1).any(|rest| rest.starts_with(|c: char| c.is_ascii_digit())));
         let gone = |line: &str| line.match_indices("docs/").any(|(at, _)| line[at..].split_once(".md").is_some_and(|(doc, _)| !doc.contains(' ') && !repo.holds(&format!("{doc}.md"))));
-        repo.lines(&sources::SOURCES).filter(|line| numbered(line.text) || gone(line.text)).map(|line| line.fault(format!("cites a record: {}", line.text.trim()))).collect()
+        repo.lines_that(&sources::SOURCES, |text| numbered(text) || gone(text)).map(|line| line.fault(format!("cites a record: {}", line.text.trim()))).collect()
     })
 }
 

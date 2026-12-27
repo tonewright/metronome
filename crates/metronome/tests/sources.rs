@@ -54,7 +54,9 @@ fn words_come_from_a_file_that_need_not_be_there() {
 fn a_key_is_found_and_not_shown() {
     let read = |digits: usize| told(sources::keys(), "a.toml", &format!("key = \"{}\"", "a".repeat(digits)));
     assert_eq!(read(64), ["a.toml:1: holds 64 hexadecimal digits"]);
-    assert_eq!((read(63), read(65)), (vec![], vec![]));
+    assert!([63, 65, 128].iter().all(|digits| read(*digits).is_empty()));
+    let found = (0..=64).filter(|before| told(sources::keys(), "a.toml", &format!("{}{}\n", "-".repeat(*before), "a".repeat(64))).len() == 1);
+    assert_eq!(found.count(), 65, "wherever it stands");
     let read = |at: &str| told(sources::keys(), at, &"a".repeat(64)).len();
     assert_eq!((read(".env"), read("run.sh"), read("Cargo.lock")), (1, 1, 0));
 }

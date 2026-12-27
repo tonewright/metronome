@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use crate::repo::joined;
 use crate::{Fault, Repo, Rule};
 
 type Listed<'a> = BTreeMap<(&'a str, &'a str), usize>;
@@ -26,10 +27,14 @@ fn listed<'a>(rules: &[Rule], list: &str, text: &'a str) -> (Listed<'a>, Vec<Str
 pub(crate) fn report(rules: &[Rule], repo: &Repo, list: &str) -> Vec<String> {
     let (listed, mut out) = listed(rules, list, repo.text(list));
     let mut found: Vec<(&Rule, Vec<Fault>)> = Vec::new();
-    for rule in rules {
+    let faults: Vec<Vec<Fault>> = std::thread::scope(|threads| {
+        let asked: Vec<_> = rules.iter().map(|rule| threads.spawn(|| rule.faults(repo))).collect();
+        asked.into_iter().map(joined).collect()
+    });
+    for (rule, faults) in rules.iter().zip(faults) {
         match found.iter_mut().find(|(one, _)| one.id == rule.id) {
-            Some((_, faults)) => faults.extend(rule.faults(repo)),
-            None => found.push((rule, rule.faults(repo))),
+            Some((_, all)) => all.extend(faults),
+            None => found.push((rule, faults)),
         }
     }
     for (rule, faults) in &found {

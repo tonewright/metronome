@@ -45,7 +45,8 @@ pub fn catch_all_names() -> Rule<'static> {
 pub fn banned<'a>(id: &'a str, words: impl IntoIterator<Item = impl Into<String>>) -> Rule<'a> {
     let words: Vec<String> = words.into_iter().map(Into::into).collect();
     rule(id, "say it without the word", move |repo| {
-        repo.lines(&SOURCES).filter_map(|line| words.iter().find(|word| line.text.contains(*word)).map(|word| line.fault(format!("contains `{word}`")))).collect()
+        let said = |text: &str| words.iter().find(|word| text.contains(*word));
+        repo.lines_that(&SOURCES, |text| said(text).is_some()).filter_map(|line| Some(line.fault(format!("contains `{}`", said(line.text)?)))).collect()
     })
 }
 
@@ -60,8 +61,7 @@ pub fn words_in(file: impl AsRef<Path>) -> Vec<String> {
 /// A `.lock` file, which is full of digests, is not read.
 pub fn keys() -> Rule<'static> {
     rule("key", "take the key out, and out of Git's history; list a digest that is no secret in over.txt", |repo| {
-        let held = |line: &str| line.split(|c: char| !c.is_ascii_hexdigit()).any(|run| run.len() == 64);
-        found(repo, held, "holds 64 hexadecimal digits")
+        found(repo, holds_a_key, "holds 64 hexadecimal digits")
     })
 }
 
@@ -72,17 +72,24 @@ pub fn machine_paths() -> Rule<'static> {
     })
 }
 
-fn found(repo: &Repo, broken: impl Fn(&str) -> bool, says: &str) -> Vec<Fault> {
-    repo.lines(&[""]).filter(|line| !line.path.ends_with(".lock") && broken(line.text)).map(|line| line.fault(says)).collect()
+fn found(repo: &Repo, broken: impl Fn(&str) -> bool + Copy, says: &str) -> Vec<Fault> {
+    repo.lines_that(&[""], broken).filter(|line| !line.path.ends_with(".lock")).map(|line| line.fault(says)).collect()
+}
+
+// Every run of 64 has a byte at a multiple of 64, so no other needs a look.
+fn holds_a_key(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    let digits = |bytes: &mut dyn Iterator<Item = &u8>| bytes.take(65).take_while(|byte| byte.is_ascii_hexdigit()).count();
+    (0..bytes.len()).step_by(64).filter(|at| bytes[*at].is_ascii_hexdigit()).any(|at| digits(&mut bytes[..at].iter().rev()) + digits(&mut bytes[at..].iter()) == 64)
 }
 
 // A file directly under a drive is allowed: tests of paths make such names up.
 fn folder_of_a_drive(line: &str) -> bool {
-    line.match_indices([':']).any(|(at, _)| {
+    line.match_indices(":\\").chain(line.match_indices(":/")).any(|(at, _)| {
         let mut before = line[..at].chars().rev();
         let drive = before.next().is_some_and(|c| c.is_ascii_uppercase()) && !before.next().is_some_and(char::is_alphanumeric);
         let after = &line[at + 1..];
-        if !drive || !after.starts_with(['\\', '/']) || after.starts_with("//") {
+        if !drive || after.starts_with("//") {
             return false;
         }
         let name = after.trim_start_matches(['\\', '/']);

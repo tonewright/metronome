@@ -42,7 +42,7 @@ impl fmt::Display for Fault {
     }
 }
 
-type Find<'a> = Box<dyn Fn(&Repo) -> Vec<Fault> + 'a>;
+type Find<'a> = Box<dyn Fn(&Repo) -> Vec<Fault> + Sync + 'a>;
 
 /// A rule: its id, how to mend what breaks it, and what finds its faults. [`rule`] makes one.
 pub struct Rule<'a> {
@@ -52,8 +52,8 @@ pub struct Rule<'a> {
 }
 
 /// Makes a rule. `id` is one word, which the report and `over.txt` call it by; `mend` says in one line how to mend a fault;
-/// `find` returns every fault of a repository.
-pub fn rule<'a>(id: &'a str, mend: &'a str, find: impl Fn(&Repo) -> Vec<Fault> + 'a) -> Rule<'a> {
+/// `find` returns every fault of a repository. The rules of a check run at the same time, each on a thread.
+pub fn rule<'a>(id: &'a str, mend: &'a str, find: impl Fn(&Repo) -> Vec<Fault> + Sync + 'a) -> Rule<'a> {
     assert!(!id.is_empty() && !id.contains(char::is_whitespace), "a rule's id is one word, not {id:?}");
     Rule { id, mend, find: Box::new(find) }
 }

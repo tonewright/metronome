@@ -4,6 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::process::Command;
+use std::thread::ScopedJoinHandle;
 
 use crate::json::Json;
 use crate::Fault;
@@ -38,6 +39,8 @@ pub struct Line<'a> {
     pub text: &'a str,
 }
 
+const READERS: usize = 8;
+
 impl Line<'_> {
     /// A fault at this line.
     pub fn fault(&self, says: impl Into<String>) -> Fault {
@@ -69,12 +72,10 @@ impl Repo {
     /// Reads the repository at `root`: the files Git tracks or would track, but for a new one in a folder named `target`,
     /// and the packages `cargo metadata` lists, if there is a `Cargo.toml` at `root`. Panics if Git or Cargo fails.
     pub fn open(root: &str) -> Repo {
-        let listed = told(root, "git", &["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--exclude=target/"]);
-        let files = listed.split('\0').filter(|at| !at.is_empty()).filter_map(|at| read(root, at)).collect();
-        let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
-        let has_crates = Path::new(root).join("Cargo.toml").is_file();
-        let packages = if has_crates { packages(&told(root, &cargo, &["metadata", "--no-deps", "--format-version", "1"])) } else { Vec::new() };
-        Repo { files, packages, checks: String::new() }
+        std::thread::scope(|threads| {
+            let packages = threads.spawn(|| packages_of(root));
+            Repo { files: files_of(root), packages: joined(packages), checks: String::new() }
+        })
     }
 
     /// The same repository with one more package, for a test of a rule.
@@ -94,8 +95,16 @@ impl Repo {
 
     /// Each line of those files, but of none in the folder of the checks, which names what rules search for.
     pub fn lines<'a>(&'a self, ends: &'a [&'a str]) -> impl Iterator<Item = Line<'a>> + 'a {
-        let searched = self.files(ends).filter(|(at, _)| self.checks.is_empty() || !within(at, &self.checks));
-        searched.flat_map(|(path, text)| text.lines().enumerate().map(move |(n, text)| Line { path, number: n + 1, text }))
+        self.searched(ends).flat_map(|(path, text)| lines_of(path, text))
+    }
+
+    // The lines that are `broken`, which is asked of a whole text first: few texts have such a line.
+    pub(crate) fn lines_that<'a>(&'a self, ends: &'a [&'a str], broken: impl Fn(&str) -> bool + Copy + 'a) -> impl Iterator<Item = Line<'a>> + 'a {
+        self.searched(ends).filter(move |(_, text)| broken(text)).flat_map(|(path, text)| lines_of(path, text)).filter(move |line| broken(line.text))
+    }
+
+    fn searched<'a>(&'a self, ends: &'a [&'a str]) -> impl Iterator<Item = (&'a str, &'a str)> + 'a {
+        self.files(ends).filter(|(at, _)| self.checks.is_empty() || !within(at, &self.checks))
     }
 
     /// The text of the file at `at`, or an empty string if there is none.
@@ -119,6 +128,32 @@ impl<const N: usize> From<[(&str, &str); N]> for Repo {
     fn from(files: [(&str, &str); N]) -> Repo {
         Repo { files: files.into_iter().map(|(at, text)| (at.to_string(), text.to_string())).collect(), ..Repo::default() }
     }
+}
+
+fn lines_of<'a>(path: &'a str, text: &'a str) -> impl Iterator<Item = Line<'a>> {
+    text.lines().enumerate().map(move |(n, text)| Line { path, number: n + 1, text })
+}
+
+fn files_of(root: &str) -> BTreeMap<String, String> {
+    let listed = told(root, "git", &["ls-files", "-z", "--cached", "--others", "--exclude-standard", "--exclude=target/"]);
+    let paths: Vec<&str> = listed.split('\0').filter(|at| !at.is_empty()).collect();
+    std::thread::scope(|threads| {
+        let share = paths.len().div_ceil(READERS).max(1);
+        let readers: Vec<_> = paths.chunks(share).map(|paths| threads.spawn(|| paths.iter().filter_map(|at| read(root, at)).collect::<Vec<_>>())).collect();
+        readers.into_iter().flat_map(joined).collect()
+    })
+}
+
+fn packages_of(root: &str) -> Vec<Package> {
+    if !Path::new(root).join("Cargo.toml").is_file() {
+        return Vec::new();
+    }
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+    packages(&told(root, &cargo, &["metadata", "--no-deps", "--format-version", "1"]))
+}
+
+pub(crate) fn joined<T>(thread: ScopedJoinHandle<T>) -> T {
+    thread.join().unwrap_or_else(|why| std::panic::resume_unwind(why))
 }
 
 fn told(root: &str, program: &str, args: &[&str]) -> String {
