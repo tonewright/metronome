@@ -6,6 +6,11 @@ A rule about the structure of a repository that is of use to strangers, and that
 rule for one repository is written in that repository, with [`rule`](README.md#write-your-own). What only tonewright's
 repositories need is in `tonewright.rs`. There is no config file and no command: the test is both.
 
+## Reporting issues
+
+For a missed violation or a false alarm, give the rule, the revision and the diagnostic you saw or
+expected. Include the smallest invented file or directory tree that demonstrates the problem.
+
 ## Checks
 
 ```
